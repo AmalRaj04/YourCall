@@ -1,0 +1,18 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/state-machine" },
+    { "path": "packages/policy" },
+    { "path": "packages/compiler" },
+    { "path": "packages/protocol" },
+    { "path": "packages/verifier" },
+    { "path": "packages/voice" },
+    { "path": "packages/sim" },
+    { "path": "packages/server" },
+    { "path": "packages/gate-hook" },
+    { "path": "packages/mcp" },
+    { "path": "packages/demo-agent" },
+    { "path": "packages/web" }
+  ]
+}

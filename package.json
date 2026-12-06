@@ -1,0 +1,29 @@
+{
+  "name": "yourcall",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pauses an autonomous coding agent at risky actions and phones the human who owns it.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b && tsc -p tsconfig.tools.json",
+    "lint": "eslint . && pnpm lint:names",
+    "lint:names": "node scripts/check-names.mjs",
+    "test": "vitest run",
+    "db:generate": "pnpm -F @yourcall/state-machine db:generate",
+    "db:migrate": "pnpm -F @yourcall/state-machine db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

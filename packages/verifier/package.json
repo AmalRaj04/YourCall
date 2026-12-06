@@ -1,0 +1,17 @@
+{
+  "name": "@yourcall/verifier",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run --dir src",
+    "typecheck": "tsc -b"
+  }
+}

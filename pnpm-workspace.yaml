@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# esbuild (via drizzle-kit and vitest) needs its install script to fetch its binary.
+onlyBuiltDependencies:
+  - esbuild
