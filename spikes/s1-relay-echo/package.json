@@ -1,0 +1,19 @@
+{
+  "name": "spike-s1-relay-echo",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spikes S1-S3: Conversation Relay echo call. Not part of the workspace.",
+  "scripts": {
+    "call": "node run.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "twilio": "^6.4.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

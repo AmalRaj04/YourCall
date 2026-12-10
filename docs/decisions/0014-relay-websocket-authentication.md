@@ -51,3 +51,7 @@ Every Relay connection must pass all of these checks before any message is turne
 - `AR-10.2: setup whose callSid belongs to another intervention is rejected`
 - `AR-9.3: reconnect with the same token is accepted; a second non-reconnect setup is rejected`
 - `AR-7.6: callToken never appears in logs` (log-capture test)
+
+## Spike S1 result (2026-12-10)
+
+Step 2 is confirmed on a real call: the WebSocket upgrade carries `X-Twilio-Signature`, and it validates with `twilio.validateRequest(authToken, signature, "wss://<host>/relay", {})`, the exact `wss://` URL with path and no trailing slash, and empty params. Validation is therefore required, not optional, in Phase 1. Details in `docs/spikes.md`.
