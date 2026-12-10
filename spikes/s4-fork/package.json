@@ -1,0 +1,6 @@
+{
+  "name": "spike-s4-fork",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike S4: consultant fork from a PreToolUse hook. Not part of the workspace."
+}

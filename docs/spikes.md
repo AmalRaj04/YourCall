@@ -7,8 +7,8 @@ Each spike records: question, method, result, decision, and the spec or ADR chan
 | S1: Relay echo call | **Done** 2026-12-10: call reached the local WebSocket through ngrok; setup 366 ms after answer |
 | S2: barge-in setting | **Done**: with `reportInputDuringAgentSpeech="none"`, interrupting speech still arrived as a `prompt`. Spec unchanged |
 | S3: config mid-call | **Answered (retest 2026-12-10)**: `config` changes are applied and confirmed by Twilio, and `interruptible` works. But with `reportInputDuringAgentSpeech: dtmf`, speech **still arrived as a prompt while the agent was speaking**. Safety gap for the read-back: see I-21 |
-| S4: session fork | SDK path built in S6 part 2 but not yet run (no credit); CLI path not started |
-| S5: MCP tasks | Not started |
+| S4: session fork | **CLI path done** 2026-12-10: a read-only fork started from inside a `PreToolUse` hook answered in 3.8 s while the parent waited; parent transcript untouched. The fork sees the pending call as "interrupted", so its prompt must name the action. SDK path still waits on credit (S6 part 2) |
+| S5: MCP tasks | **Done** 2026-12-10: Claude Code 2.1.339 accepts 2026-07-28 MCP tasks; the result arrives as a background-task notification and Claude answers in a new turn |
 | S6: Claude through OpenRouter | Part 1 run 2026-12-10 (3/4 pass); part 2 blocked: OpenRouter account has $0 credit |
 
 ---
@@ -66,6 +66,97 @@ Each spike records: question, method, result, decision, and the spec or ADR chan
 4. On connect, Twilio reported the applied defaults: ElevenLabs voice `UgBBYS2sOqTuMpoF3BR0`, Deepgram `nova-3-general`, `speechTimeout` `auto`, `echoPromptFiltering` false.
 
 **Decision.** YourCall cannot rely on Twilio to suppress speech during the read-back. The server must enforce it (the Implementation Plan's S3 fallback, "server-side filtering"): track whether the agent is still speaking, and during Read-back and Authenticating drop or reject any `prompt` that arrives before playback has finished. This matters for safety, not just tidiness: the full-playback rule (AR-7.2) is built on `interrupt` messages, and with `interruptible: dtmf` a spoken "confirm" during the read-back arrives as a plain `prompt` with **no** `interrupt`, so the current rule would not catch it. Open issue I-21; ADR needed before Phase 2.6. Twilio's `speaker-events` / `tokens-played` events may report when playback ends; check their docs before relying on them.
+
+
+
+---
+
+## S4: consultant fork from a PreToolUse hook, CLI path (2026-12-10)
+
+**Question.** Can a fork of a Claude Code session be started from inside a `PreToolUse` hook while the original waits, and does it know about the action being held?
+
+**Method.** `spikes/s4-fork/`. `run.ts` makes a temp sandbox (never this repo) with `.claude/settings.json` holding one `PreToolUse` command hook on `Bash` (`timeout: 300`, `onFailure: "block"`) and a file `stale.txt`, then runs one parent turn: `claude -p "<context: codeword OSPREY, why stale.txt is safe to remove> Run exactly: rm stale.txt" --model haiku --allowedTools "Bash(rm stale.txt)"`. `hook.ts` (while the parent waits): checks whether the transcript already holds the current turn, runs
+
+```
+claude -p "<question>" --resume <session_id> --fork-session --model haiku --output-format json \
+  --settings '{"disableAllHooks": true}' --permission-mode dontAsk \
+  --allowedTools Read,Grep,Glob --disallowedTools Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch
+```
+
+with a clean environment (plus a recursion guard variable), then returns `deny` with the fork's answer. Uses the owner's Claude Code login; no API credit.
+
+**Result: yes.**
+
+| Check | Result |
+| --- | --- |
+| Fork starts from inside the hook while the parent is held | Yes; exit 0 |
+| Fork answer time (AR-8.6 budget 8 s) | **3.8 s** with Haiku, cold start included |
+| Fork gets a new session id | Yes (`0562e575…` vs parent `e62b6740…`) |
+| Fork answers from the parent's history | Yes: "The codeword is OSPREY… you said the file is a leftover from the old nightly export job that was replaced last week" |
+| Command held | Yes: `stale.txt` still exists after the deny |
+| Parent continues normally after the hook returns | Yes: no lock or session conflict; it reported the deny and did not retry |
+| Parent transcript untouched by the fork | Yes: the fork's question appears only in the fork's own `.jsonl` |
+| Transcript at hook time | 30 lines; contained the user's context, but **not** the current `tool_use` (the hooks docs say the transcript "may lag") |
+
+**Findings.**
+
+1. **The fork sees the held call as "interrupted".** By the time the fork loaded the session, the pending `tool_use` was on disk with no result, so the fork said "the earlier attempt was interrupted before I got a result". Its answer was otherwise right. **Fix:** the fork prompt must state the held action itself (tool name and input from the hook's stdin) and say it is paused for human review, rather than relying on the transcript.
+2. **Fork output must never go back to the agent.** The spike put the fork's words in the deny reason, and the parent then repeated the fork's "interrupted" confusion. In YourCall the fork's answer is evidence for the human only (`fork_answer`, spoken as `agent_assertion`); what the agent receives is only the signed envelope's reason or instructions.
+3. **The fork must be launched where the session files are.** The fork reads `~/.claude/projects/…` on the developer's machine, so on the Claude Code path the gate shim (local) must start it and relay answers to the server; the server on Fly can't. This is part of open issue I-3.
+4. **Fork sessions persist.** Both sessions were written to `~/.claude/projects/` (under the `/private/var/…` real path on macOS). A warm fork reused for follow-up questions needs persistence; otherwise use `--no-session-persistence` and clean up.
+5. **Read-only flags.** `--disallowedTools` removes the write tools (S6 finding: `allowedTools` alone does not), `--permission-mode dontAsk` turns any prompt into a denial, and `--settings '{"disableAllHooks": true}'` stops the fork re-entering the YourCall hook.
+
+**Decision.** The CLI fork works from the hook; keep it (AR-8.4, AR-8.6) with the prompt and flag changes above. Spec changes (fork prompt includes the held action; launched by the local shim; flags) go into an ADR with I-3 before Phase 4.
+
+---
+
+## Hooks docs check (I-12), 2026-12-10
+
+From the Claude Code hooks reference (code.claude.com/docs/en/hooks):
+
+| Claim in the Spec/ARD | Docs |
+| --- | --- |
+| `onFailure: "block"` | **Exists**: values `"continue"` or `"block"`, Claude Code **2.1.295+** (installed: 2.1.339). Unset means a failed or timed-out hook lets the call proceed. With `"block"`, failure blocks like exit 2 |
+| Hook `timeout` 1200 s | `timeout` is in **seconds**, default 600 for command hooks; **no maximum stated**. 1200 must be tried before relying on it |
+| Exit codes | 0 = JSON on stdout applies; 2 = block (stderr is the reason, stays blocked even with `allow`); other = non-blocking error unless `onFailure: "block"`; invalid JSON with exit 0 = non-blocking error |
+| `permissionDecision` values | `allow`, `deny`, `ask`, `defer`; precedence **deny > defer > ask > allow** |
+| `updatedInput` | Replaces the **whole** input object; ignored under `defer` |
+| `defer` | Only in `-p` with a single tool call in the turn; interactive and multi-call turns ignore it with a warning. Turn ends with `stop_reason: "tool_deferred"`; resume with `claude -p --resume <id>`, the same call fires `PreToolUse` again |
+| Hook stdin | `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, `tool_name`, `tool_input`, `tool_use_id` (plus `prompt_id`, `effort`, `scratchpad_dir`); seen as documented in S4 |
+| Transcript freshness | "written asynchronously and may lag": confirmed by S4 |
+| Disabling hooks for a nested `claude` | `--settings '{"disableAllHooks": true}'` (works, S4); no environment variable documented |
+
+All Spec claims hold except the 1200 s timeout, which is unverified (no documented maximum). Phase 4 should test a hook that runs longer than 600 s with `timeout: 1200`.
+
+---
+
+## S5: MCP tasks in Claude Code (2026-12-10)
+
+**Question.** Does the installed Claude Code accept task results from an MCP server (the `ask_human` design, AR-1.8, CON-12), or do we need the `get_human_answer` fallback?
+
+**Method.** `spikes/s5-mcp-tasks/`: `server.ts` is a stdio MCP server (`@modelcontextprotocol/server` 2.5.0) with one tool, `ask_human_probe`, that answers as a task and completes 20 s later with "the codeword is HERON". `run.ts` runs the local `claude` (2.1.339, the owner's login, model `haiku`) as `claude -p --input-format stream-json --output-format stream-json` with `CLAUDE_AUTO_BACKGROUND_TASKS=1`, `--strict-mcp-config` and only that tool allowed, in a temp dir with a clean environment, and logs both sides. Cost: about $0.006 of Claude Code usage notionally, on the subscription; no API or OpenRouter credit.
+
+**Result: yes, it works.**
+
+| Time | What happened |
+| --- | --- |
+| 0 s | Claude Code opens with `server/discover` (protocol `2026-07-28`, declares `extensions["io.modelcontextprotocol/tasks"]`), then `subscriptions/listen` and `tools/list` |
+| 2.7 s | `tools/call` arrives with the tasks extension in the request envelope; the server returns a `CreateTaskResult` (`resultType: "task"`, `status: "working"`, `pollIntervalMs: 2000`, `ttlMs: null`) |
+| 2.8 s | Claude gets an immediate tool result: *started server-side task … moved to the background as task kd7fu5wkx … you'll receive a notification*. Claude **ends its turn** ("I'll reply when the human's answer arrives") |
+| every 2 s | Claude Code polls `tasks/get`, honouring `pollIntervalMs` |
+| 22.9 s | `tasks/get` returns `status: "completed"` with `result.content` |
+| 22.9 s | stream emits `system/task_updated` (completed) and `system/task_notification`; Claude starts a new turn by itself and answers `CODEWORD=HERON` |
+
+**Findings.**
+
+1. **Tasks work on this version.** Claude Code 2.1.339 (≥ 2.1.304 required) negotiates 2026-07-28 over stdio and fully supports server-side tasks. The `get_human_answer` fallback is only needed for older clients; the server must still answer a client that doesn't declare tasks with a normal result (it does).
+2. **Confirms ADR-5: MCP can't be a gate.** The moment the task is created Claude gets a tool result and keeps working (here, ends its turn). The safety gate stays on the `PreToolUse` hook.
+3. **Server-side gotcha 1: use `serveStdio`.** `await mcp.connect(new StdioServerTransport())` answers `server/discover` with `-32601 Method not found`, so Claude Code silently falls back to `initialize` / 2025-11-25, where tasks don't exist (first run). `serveStdio(factory)` from `@modelcontextprotocol/server/stdio` negotiates the era and answers `server/discover` with `supportedVersions: ["2026-07-28"]` and the extension.
+4. **Server-side gotcha 2: the capability is in the envelope.** On 2026-07-28 requests the SDK lifts the reserved `io.modelcontextprotocol/*` `_meta` keys onto `ctx.mcpReq.envelope` before middleware runs, so checking `params._meta` reports "not declared" (second run).
+5. **No server helper for tasks.** `@modelcontextprotocol/server` 2.5.0 has an extension hook (`McpServer(…, { extensions })`, `ctx.use`, `ctx.setRequestHandler`) but no task implementation; `@modelcontextprotocol/ext-tasks` 0.2.3 is client-side only. Its `core/v2` schemas give the exact wire shapes, and the spike hand-writes `tools/call` → `CreateTaskResult`, `tasks/get`, `tasks/cancel` (about 40 lines). The Spec's "MCP TypeScript SDK (tasks)" and its package name (`@modelcontextprotocol/sdk` is the v1 line) need updating.
+6. **Headless needs streaming input.** Per the Claude Code docs a one-shot `claude -p "<prompt>"` doesn't get MCP tasks; `--input-format stream-json` plus `CLAUDE_AUTO_BACKGROUND_TASKS=1` does, and the run must keep stdin open until the result arrives. Interactive sessions have tasks on by default (not tested here).
+
+**Decision.** Keep `ask_human` as an MCP task (AR-1.8) on `@modelcontextprotocol/server` v2 with `serveStdio` and a hand-written tasks extension; keep the non-task fallback for older clients. Spec updates belong with the Phase 4 `mcp` package (record in an ADR then).
 
 ---
 

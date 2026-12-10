@@ -1,0 +1,11 @@
+{
+  "name": "spike-s5-mcp-tasks",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway spike S5: MCP tasks in Claude Code. Not part of the workspace.",
+  "dependencies": {
+    "@modelcontextprotocol/ext-tasks": "^0.2.3",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  }
+}
