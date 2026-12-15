@@ -14,6 +14,8 @@ Read the relevant doc before you change a subsystem. If code and docs disagree, 
 - **Implementation Plan**: the phases and their exit checks. Work only on the current phase.
 - `docs/progress.md`: the current phase, completed steps and open issues. Update it at the end of every task.
 - `docs/decisions/`: record any deviation from the spec here as a short ADR before you implement it.
+- `docs/prior-art.md`: similar projects and what YourCall does differently. Read it before scoping a feature or writing submission text.
+- `docs/spikes.md`: Phase 0 findings about Twilio, Claude Code, MCP and OpenRouter behaviour. Check it before relying on an external API.
 
 ## Architecture rules (never break these)
 
@@ -74,4 +76,6 @@ Before using any field or setting from Twilio Conversation Relay, Claude Code ho
 - Work in small steps: one step from the Implementation Plan per task. Finish with tests passing, lint clean, `docs/progress.md` updated and a suggested commit message.
 - Test in text mode first. Use `packages/sim` for conversation logic. Do not place real Twilio calls unless asked, because calls cost money.
 - Never commit `.env`, keys or phone numbers. Use `.env.example` for placeholders.
+- Write all code new. Never copy or adapt code from other projects, including those in `docs/prior-art.md`, even if MIT-licensed: the hackathon requires work created during the submission period (prior-art decision D8). Dependencies used as libraries are fine.
+- Don't build commodity features that make YourCall look like existing tools (notify-on-done calls, chat channels, push-then-call, calling third parties). Effort goes to the four differentiators: evidence briefing, consultant fork, decision protocol with hashed read-back, signed decision (D4, D5).
 - Do not install the YourCall hook into this repo's own `.claude/settings.json`. Use `examples/sandbox-repo` for gate testing.

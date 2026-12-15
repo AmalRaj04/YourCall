@@ -70,6 +70,8 @@ Items marked *(you)* need your accounts, money or a browser. Claude can't do the
 - 2026-12-10: S3 retest call. Mid-call `config` works and is confirmed by Twilio, but speech still arrives as a prompt during agent speech with `reportInputDuringAgentSpeech: dtmf`. Opened I-21: the read-back's full-playback rule must not rely on Twilio suppressing speech.
 - 2026-12-10: Ran spike S5 locally (no API credit): Claude Code 2.1.339 accepts MCP task results from a 2026-07-28 stdio server and resumes on the notification. Confirms ADR-5 (Claude keeps working, so MCP is never a gate). Two server gotchas recorded (`serveStdio`; capabilities in `ctx.mcpReq.envelope`).
 - 2026-12-10: Ran spike S4 (CLI fork from a `PreToolUse` hook, own login): works in 3.8 s. Checked the hooks docs (I-12): `onFailure: "block"` exists (2.1.295+), `defer` and `updatedInput` match the Spec, 1200 s timeout unverified.
+- 2026-12-15: Anthropic API key added (no credit yet). Renamed the OpenRouter variables in `.env` to `OPENROUTER_BASE_URL` / `OPENROUTER_API_KEY` so the Anthropic key can't be sent to OpenRouter; S6 spike and `.env.example` updated. Added `docs/prior-art.md` and its decisions (below).
+- 2026-12-15: Applied prior-art D4 (Implementation Plan cut line reordered: inbound inbox, then SMS fallback, go first; not-planned list added) and D8 (CLAUDE.md: write all code new, no copying from listed projects; no commodity features). CLAUDE.md also points to `docs/prior-art.md` and `docs/spikes.md`.
 
 ## Notes for later phases
 
@@ -78,6 +80,28 @@ Items marked *(you)* need your accounts, money or a browser. Claude can't do the
 - Config files at the root and `packages/*/*.config.ts` are typechecked through `tsconfig.tools.json`.
 - `web` is plain TypeScript for now; React and Vite arrive with the dashboard. `gate-hook` gets its `yourcall-gate` bin in Phase 1.
 - pnpm is allowed to run `esbuild`'s install script (`onlyBuiltDependencies` in `pnpm-workspace.yaml`); every other dependency's install scripts stay blocked.
+
+## Prior art: decisions for later phases
+
+Source: [docs/prior-art.md](prior-art.md) (research on similar projects, as of 2026-12-13; added 2026-12-15). The general idea is not new: plugins such as CallMe already phone the developer, and many tools send Approve/Deny buttons to a phone. What's new is turning the call into a **verified authorization**. Pitch line: *Other tools ring you or hand you a button. YourCall turns the phone call into an authorization you can trust.*
+
+| # | Decision | Phase it affects | Status |
+| --- | --- | --- | --- |
+| D1 | Pitch leads with trust ("the phone call becomes an authorization"), never "Claude calls you" | 7 (video, description, README) | Note for Phase 7 |
+| D2 | Video opens at the dangerous moment: blocked migration → call → evidence → "why?" (fork) → amend to a third option → read-back → PIN → agent follows the **modified** decision | 7 (script) | Note for Phase 7 |
+| D3 | One demo scenario, polished: the schema migration where approve and deny are both wrong and the call produces "make it nullable and open an issue" | 2 (compiler collectors, sim scripts), 6 (sandbox repo) | Note for Phases 2 and 6 |
+| D4 | Commodity features minimal or cut: inbound inbox, SMS fallback, chat channels, notify-on-done, push-then-call. **Inbox and SMS move to the top of the cut line** | Implementation Plan cut line; 3 | ✅ Applied 2026-12-15: inbox and SMS are cut-line items 1 and 2; Phase 3 tasks note it |
+| D5 | Effort goes to the four differentiators: evidence briefing with sources, consultant fork, decision protocol with hashed read-back, signed and verified decision. All on the never-cut list | 2–5 | Matches the Plan's never-cut list |
+| D6 | Hosted judge demo stays P0 | 6 | Matches PRD FR-26 |
+| D7 | Stay on Conversation Relay and explain why (per-phase input settings, DTMF verification, managed barge-in) | 7 (architecture write-up) | S2/S3 results support it; note I-21 |
+| D8 | **No code reused from any project in the prior-art list**, even MIT-licensed (rules require new work; keeps originality clear) | All | ✅ Applied 2026-12-15: rule in CLAUDE.md "Working style" |
+| D9 | Description gets a short "How YourCall differs" section from the comparison table (draft in prior-art.md §6) | 7 | Note for Phase 7 |
+
+Not worth adding (scope that makes YourCall look like existing tools): push-then-call escalation, extra chat channels, calling third parties, multi-agent messaging.
+
+**Watch list, week of Jan 19, 2027 (Phase 7):** the Twilio hackathon project gallery once published (similar entries and their framing); CallMe and claude-call releases (did either add approval or verification on a call?); the Claude Code changelog (native voice or phone approval); then update prior-art.md §3 and the description draft.
+
+Correction made in the copy: the comparison row for signed decisions said "HMAC + input hash"; changed to "Ed25519 signature + input hash (ADR-12)".
 
 ## Open issues
 

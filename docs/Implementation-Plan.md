@@ -122,9 +122,9 @@ One Christmas buffer day is built into this phase. The APJ office hours on Dec 1
 - [ ] Own silence timer: prompt at 8 s, `HumanSilent` at 20 s; 6-minute call budget.
 - [ ] STT `hints` from the packet; `echoPromptFiltering`; voice and `interruptSensitivity` tuning.
 - [ ] Keypad PIN entry routed straight to the verifier.
-- [ ] Answering machine detection, detail-free voicemail, SMS fallback, one retry, next approver (escalation ladder).
+- [ ] Answering machine detection, detail-free voicemail, one retry, next approver (escalation ladder). SMS fallback last, and only if time allows (cut line item 2).
 - [ ] `applicationReconnect` with session reload from Postgres.
-- [ ] Inbound decision inbox (P1; skip if the phase runs late).
+- [ ] Inbound decision inbox (P1; first item on the cut line, skip if the phase runs late).
 - [ ] Tier 3 second-approver call (P1).
 
 **Latency work:** log gate to ring, pickup to first audio, turn reply and fork time on every call. Try the fast model on the call path and pre-warm the WebSocket and LLM connection at dial time.
@@ -229,15 +229,20 @@ The APJ office hours on Jan 13 are a chance to show the working build and ask ab
 
 Check progress against the phase exit checks every Sunday. If a phase overruns by more than two days, cut from the top of this list down, never from the protected core.
 
+Items 1 and 2 are commodity features that make YourCall look like existing tools, so they go first (prior-art decision D4, `docs/prior-art.md`).
+
 | Order | Cut | What remains |
 | --- | --- | --- |
-| 1 | Batching several decisions into one call | One call per decision |
-| 2 | Inbound decision inbox | SMS fallback and retry |
-| 3 | `ask_human` MCP task | Safety gating via the hook is unaffected |
-| 4 | `defer` for headless runs | Blocking hook in all modes |
-| 5 | Tier 3 second-approver call | Tiers 0 to 2; tier 3 shown on the dashboard only |
-| 6 | `git.history_rewrite` collectors | `db.schema_change` collectors for the demo scenario |
-| 7 | CLI consultant fork | Fork on the SDK path; transcript claims on the CLI path |
-| 8 | LLM persona callers in the simulator | Scripted callers only |
+| 1 | Inbound decision inbox | Retry and next approver; the judge's browser-call fallback |
+| 2 | SMS fallback after voicemail | Detail-free voicemail message, one retry, next approver |
+| 3 | Batching several decisions into one call | One call per decision |
+| 4 | `ask_human` MCP task | Safety gating via the hook is unaffected |
+| 5 | `defer` for headless runs | Blocking hook in all modes |
+| 6 | Tier 3 second-approver call | Tiers 0 to 2; tier 3 shown on the dashboard only |
+| 7 | `git.history_rewrite` collectors | `db.schema_change` collectors for the demo scenario |
+| 8 | CLI consultant fork | Fork on the SDK path; transcript claims on the CLI path |
+| 9 | LLM persona callers in the simulator | Scripted callers only |
+
+Not planned at all (prior-art §5.1): push-then-call escalation, extra chat channels, notify-on-done calls, calling third parties, multi-agent messaging.
 
 **Never cut** (the protected core that the demo and the judging criteria depend on): fail-closed gate, state machine as the only writer, evidence-cited speech, the decision protocol with hashed read-back, PIN for tier 2, signed envelopes, the judge demo page, and the video.

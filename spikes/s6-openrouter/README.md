@@ -7,10 +7,11 @@ Throwaway code. Not in the pnpm workspace, lint or CI. Findings go in `docs/spik
 Add these lines to the repo-root `.env` (never commit it):
 
 ```bash
-ANTHROPIC_BASE_URL=https://openrouter.ai/api
-ANTHROPIC_AUTH_TOKEN=<your OpenRouter key>
-ANTHROPIC_API_KEY=
+OPENROUTER_BASE_URL=https://openrouter.ai/api
+OPENROUTER_API_KEY=<your OpenRouter key>
 ```
+
+The spike maps these onto `ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` inside its own process and blanks `ANTHROPIC_API_KEY`, so your Anthropic key is never sent to OpenRouter.
 
 In OpenRouter, restrict routing to the Anthropic provider and set a credit limit.
 
